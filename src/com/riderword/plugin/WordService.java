@@ -3,9 +3,6 @@ package com.riderword.plugin;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.Service;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /** Holds the word list and the sentence list shared by every open project. */
 @Service(Service.Level.APP)
 public final class WordService {
@@ -47,43 +44,30 @@ public final class WordService {
     /** The word stays in the list. A second click on the same English key removes the copy. */
     public void toggleFavorite() {
         WordState state = WordState.getInstance();
-        state.favoriteList = toggleFavorite(state.favoriteList, words.current());
+        state.favoriteList = FavoriteList.toggle(state.favoriteList, words.current());
+    }
+
+    /** Counts one forget on the current word and keeps it in the favorite list. */
+    public void forgetCurrent() {
+        WordState state = WordState.getInstance();
+        state.favoriteList = FavoriteList.forget(state.favoriteList, words.current());
     }
 
     public boolean currentFavorite() {
         Entry current = words.current();
-        return current != null && favoriteContains(WordState.getInstance().favoriteList, current.key());
+        return current != null && FavoriteList.contains(WordState.getInstance().favoriteList, current.key());
     }
 
     public static String toggleFavorite(String favoriteList, Entry current) {
-        if (current == null) {
-            return favoriteList == null ? "" : favoriteList;
-        }
-        List<Entry> kept = new ArrayList<>();
-        boolean present = false;
-        for (Entry entry : new WordListParser().parse(favoriteList).entries) {
-            if (entry.key().equals(current.key())) {
-                present = true;
-            } else {
-                kept.add(entry);
-            }
-        }
-        if (!present) {
-            kept.add(current);
-        }
-        return WordListParser.format(kept);
+        return FavoriteList.toggle(favoriteList, current);
+    }
+
+    public static String forget(String favoriteList, Entry current) {
+        return FavoriteList.forget(favoriteList, current);
     }
 
     public static boolean favoriteContains(String favoriteList, String key) {
-        if (key == null) {
-            return false;
-        }
-        for (Entry entry : new WordListParser().parse(favoriteList).entries) {
-            if (entry.key().equals(key)) {
-                return true;
-            }
-        }
-        return false;
+        return FavoriteList.contains(favoriteList, key);
     }
 
     /** Moves the current word into the remembered list and shows the next one. */

@@ -48,12 +48,25 @@ public final class Speaker {
         }
     }
 
+    public static void stop() {
+        if (supported()) {
+            INSTANCE.stopCurrent();
+        }
+    }
+
     synchronized void speakOrStop(String word) {
         speakOrStop(word, true);
     }
 
     synchronized void speakOrReplay(String word) {
         speakOrStop(word, false);
+    }
+
+    synchronized void stopCurrent() {
+        if (current != null && current.process != null) {
+            current.process.destroyForcibly();
+        }
+        current = null;
     }
 
     private synchronized void speakOrStop(String word, boolean toggle) {

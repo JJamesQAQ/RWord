@@ -13,7 +13,7 @@ public final class WidgetTooltipCheck {
                 "clickable", String.class, boolean.class, Consumer.class);
         factory.setAccessible(true);
         SwingUtilities.invokeAndWait(() -> {
-            for (String text : new String[]{"Set", "Word", "Sentence", "‹", "›", "EN", "EN+", "Got", "OK", "Undo", "Auto", "Off", "Copy", "Fav", "Unfav"}) {
+            for (String text : new String[]{"Set", "Word", "Sentence", "‹", "›", "EN", "EN+", "Got", "OK", "Undo", "Forget", "Auto", "Off", "Stop", "Copy", "Fav", "Unfav"}) {
                 AtomicInteger clicks = new AtomicInteger();
                 try {
                     JLabel label = (JLabel) factory.invoke(null, text,

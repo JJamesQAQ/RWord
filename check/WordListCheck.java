@@ -1,5 +1,6 @@
 import com.riderword.plugin.AutoSpeak;
 import com.riderword.plugin.Entry;
+import com.riderword.plugin.FavoriteList;
 import com.riderword.plugin.RememberConfirmation;
 import com.riderword.plugin.RiderWordWidget;
 import com.riderword.plugin.RiderWordWidget.SentenceWordLabel;
@@ -253,15 +254,45 @@ public final class WordListCheck {
 
         Entry decay = new Entry("decay", "腐烂；衰退");
         String favorites = WordService.toggleFavorite("", decay);
-        check(favorites.equals("decay | 腐烂；衰退"), "favorite stores the current word");
+        check(favorites.equals("decay | 腐烂；衰退 | 1"), "favorite starts at one forget");
         check(WordService.favoriteContains(favorites, "decay"), "favorite finds the stored word");
         String appended = WordService.toggleFavorite("abstraction | 抽象", decay);
-        check(appended.equals("abstraction | 抽象\ndecay | 腐烂；衰退"), "favorite appends without dropping the word list");
+        check(appended.equals("decay | 腐烂；衰退 | 1\nabstraction | 抽象"),
+                "a counted favorite sorts ahead of an uncounted one");
         check(WordService.toggleFavorite(appended, new Entry("Decay", "别的释义")).equals("abstraction | 抽象"),
                 "favorite again removes the same English key");
         check(WordService.toggleFavorite("abstraction | 抽象", null).equals("abstraction | 抽象"),
                 "no current word leaves the favorite list");
         check(!WordService.favoriteContains(null, "decay"), "a missing favorite list is empty");
+        check(FavoriteList.parse("apple | 3").get(0).chinese.equals("3")
+                        && FavoriteList.parse("apple | 3").get(0).count == 0,
+                "a gloss that is only a number is not a forget count");
+        FavoriteList.Row counted = FavoriteList.parse("apple | 苹果 | 3").get(0);
+        check(counted.chinese.equals("苹果") && counted.count == 3, "a trailing number is the forget count");
+        check(FavoriteList.parse("apple | 苹果 | 见下").get(0).chinese.equals("苹果 | 见下"),
+                "a trailing word stays in the gloss");
+        check(FavoriteList.display("apple | 苹果 | 0", true).equals("apple | 苹果"),
+                "a zero count is stored without a suffix");
+        String replaced = WordService.forget("decay | 腐烂 | 2", new Entry("Decay", "腐烂；衰退"));
+        check(replaced.equals("Decay | 腐烂；衰退 | 3"), "forget adds one and keeps the current gloss");
+        String ordered = WordService.forget("able | 能够 | 2\nbake | 烤 | 2\ncase | 情况 | 1",
+                new Entry("case", "情况"));
+        check(ordered.equals("able | 能够 | 2\nbake | 烤 | 2\ncase | 情况 | 2"),
+                "an increased count stays after favorites that already had it");
+        check(FavoriteList.copyText("able | 能够 | 2\nbake | 烤").equals("able | 能够\nbake | 烤"),
+                "copying favorites leaves the counts out");
+        check(FavoriteList.display("bake | 烤\nable | 能够 | 2", false).equals("able | 能够\nbake | 烤"),
+                "hiding counts keeps the high count first");
+        RememberConfirmation forgotten = new RememberConfirmation();
+        Entry previewed = parsed.entries.get(0);
+        confirmation.click(previewed, WordState.ENGLISH);
+        check(!forgotten.click(previewed, WordState.ENGLISH), "forget preview does not confirm Got");
+        check(confirmation.isPending(previewed, WordState.ENGLISH) && forgotten.isPending(previewed, WordState.ENGLISH),
+                "Got and Forget can both be waiting");
+        check(forgotten.click(previewed, WordState.ENGLISH), "the second Forget click confirms only Forget");
+        check(confirmation.isPending(previewed, WordState.ENGLISH), "confirming Forget leaves the Got preview to its own button");
+        forgotten.cancel();
+        confirmation.cancel();
 
         SwingUtilities.invokeAndWait(WordListCheck::checkSentenceWordHits);
 

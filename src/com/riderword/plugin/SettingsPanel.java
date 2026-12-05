@@ -1,5 +1,6 @@
 package com.riderword.plugin;
 
+import com.intellij.openapi.ide.CopyPasteManager;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.components.JBRadioButton;
@@ -22,9 +23,14 @@ import javax.swing.border.TitledBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
+import java.awt.datatransfer.StringSelection;
 import java.awt.CardLayout;
+import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,6 +49,7 @@ public final class SettingsPanel {
     private final JBRadioButton sequential = new JBRadioButton("按词表顺序");
     private final JBRadioButton random = new JBRadioButton("随机顺序");
     private final JBCheckBox youdao = new JBCheckBox("有道云");
+    private final JBCheckBox showForgetCount = new JBCheckBox("显示忘记次数");
     private final JBTextField youdaoAppKey = new JBTextField();
     private final JBPasswordField youdaoAppSecret = new JBPasswordField();
     private final JPanel sentenceRows = new JPanel();
@@ -90,7 +97,8 @@ public final class SettingsPanel {
         remembered.setLineWrap(true);
         remembered.getEmptyText().setText("点状态栏的“已记住”后，单词会出现在这里，可以直接复制");
         favorites.setLineWrap(true);
-        favorites.getEmptyText().setText("点状态栏最右侧的 Fav 后，单词会出现在这里，可以直接复制");
+        favorites.setEditable(false);
+        favorites.getEmptyText().setText("点状态栏的 Fav 或 Forget 后，单词会出现在这里");
     }
 
     private void configureTabs() {
@@ -116,8 +124,27 @@ public final class SettingsPanel {
         modes.add(sequential, BorderLayout.WEST);
         modes.add(random, BorderLayout.CENTER);
 
+        JPanel youdaoLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JButton openCache = new JButton("打开缓存");
+        openCache.addActionListener(e -> openSpeechCache());
+        youdaoLine.add(youdao);
+        youdaoLine.add(openCache);
+
+        JPanel forgetLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JButton copyFavorites = new JButton("复制");
+        copyFavorites.addActionListener(e -> CopyPasteManager.getInstance().setContents(
+                new StringSelection(FavoriteList.copyText(WordState.getInstance().favoriteList))));
+        showForgetCount.addActionListener(e -> {
+            if (!loading) {
+                favorites.setText(FavoriteList.display(
+                        WordState.getInstance().favoriteList, showForgetCount.isSelected()));
+            }
+        });
+        forgetLine.add(showForgetCount);
+        forgetLine.add(copyFavorites);
+
         return FormBuilder.createFormBuilder()
-                .addComponent(youdao)
+                .addComponent(youdaoLine)
                 .addLabeledComponent("应用 ID", youdaoAppKey)
                 .addLabeledComponent("应用密钥", youdaoAppSecret)
                 .addComponent(new JBLabel("词表（每行：英文 + Tab 或 | + 中文）"))
@@ -126,7 +153,8 @@ public final class SettingsPanel {
                 .addLabeledComponent("词表浏览", modes)
                 .addComponent(new JBLabel("已记住（不再出现在状态栏，可在这里复制）"))
                 .addComponent(new JBScrollPane(remembered))
-                .addComponent(new JBLabel("收藏（仍留在词表里，可在这里单独复制）"))
+                .addComponent(new JBLabel("收藏（仍留在词表里）"))
+                .addComponent(forgetLine)
                 .addComponent(new JBScrollPane(favorites))
                 .getPanel();
     }
@@ -159,7 +187,8 @@ public final class SettingsPanel {
         return root;
     }
 
-    public void load(String wordList, String rememberedList, String favoriteList, boolean randomMode,
+    public void load(String wordList, String rememberedList, String favoriteList, boolean showCounts,
+                     boolean randomMode,
                      boolean youdaoMode, String appKey, String appSecret,
                      int count, int skipped, String sentenceList, int sentenceCount, int sentenceSkipped,
                      boolean sentenceMode) {
@@ -170,7 +199,10 @@ public final class SettingsPanel {
         initialSentenceInput = sentenceInput.getText();
         rowsEdited = false;
         remembered.setText(rememberedList == null ? "" : rememberedList);
-        favorites.setText(favoriteList == null ? "" : favoriteList);
+        loading = true;
+        showForgetCount.setSelected(showCounts);
+        favorites.setText(FavoriteList.display(favoriteList, showCounts));
+        loading = false;
         (randomMode ? random : sequential).setSelected(true);
         youdao.setSelected(youdaoMode);
         youdaoAppKey.setText(appKey == null ? "" : appKey);
@@ -201,8 +233,8 @@ public final class SettingsPanel {
         return remembered.getText();
     }
 
-    public String favoriteList() {
-        return favorites.getText();
+    public boolean showForgetCountSelected() {
+        return showForgetCount.isSelected();
     }
 
     public boolean randomSelected() {
@@ -211,6 +243,16 @@ public final class SettingsPanel {
 
     public boolean youdaoSelected() {
         return youdao.isSelected();
+    }
+
+    private static void openSpeechCache() {
+        try {
+            Path dir = YoudaoSpeech.cacheDirectory();
+            if (Files.isDirectory(dir)) {
+                Desktop.getDesktop().open(dir.toFile());
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public String youdaoAppKey() {

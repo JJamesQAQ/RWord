@@ -22,7 +22,7 @@ public final class RiderWordConfigurable implements Configurable {
         WordState state = WordState.getInstance();
         ParseResult parsed = new WordListParser().parse(state.wordList);
         ParseResult sentences = new SentenceParser().parse(state.sentenceList);
-        panel.load(state.wordList, state.rememberedList, state.favoriteList, state.random,
+        panel.load(state.wordList, state.rememberedList, state.favoriteList, state.showForgetCount, state.random,
                 state.youdaoSpeech, state.youdaoAppKey, state.youdaoAppSecret,
                 parsed.entries.size(), parsed.skipped,
                 state.sentenceList, sentences.entries.size(), sentences.skipped,
@@ -37,7 +37,7 @@ public final class RiderWordConfigurable implements Configurable {
                 && (!panel.wordList().equals(state.wordList)
                 || !panel.sentenceList().equals(state.sentenceList)
                 || !panel.rememberedList().equals(state.rememberedList)
-                || !panel.favoriteList().equals(state.favoriteList)
+                || panel.showForgetCountSelected() != state.showForgetCount
                 || panel.randomSelected() != state.random
                 || panel.youdaoSelected() != state.youdaoSpeech
                 || !panel.youdaoAppKey().equals(state.youdaoAppKey)
@@ -58,7 +58,7 @@ public final class RiderWordConfigurable implements Configurable {
         state.wordList = edited;
         state.sentenceList = editedSentences;
         state.rememberedList = panel.rememberedList();
-        state.favoriteList = panel.favoriteList();
+        state.showForgetCount = panel.showForgetCountSelected();
         state.random = panel.randomSelected();
         state.youdaoSpeech = panel.youdaoSelected();
         state.youdaoAppKey = panel.youdaoAppKey();
@@ -76,7 +76,7 @@ public final class RiderWordConfigurable implements Configurable {
             WordState state = WordState.getInstance();
             ParseResult parsed = new WordListParser().parse(state.wordList);
             ParseResult sentences = new SentenceParser().parse(state.sentenceList);
-            panel.load(state.wordList, state.rememberedList, state.favoriteList, state.random,
+            panel.load(state.wordList, state.rememberedList, state.favoriteList, state.showForgetCount, state.random,
                     state.youdaoSpeech, state.youdaoAppKey, state.youdaoAppSecret,
                     parsed.entries.size(), parsed.skipped,
                     state.sentenceList, sentences.entries.size(), sentences.skipped,

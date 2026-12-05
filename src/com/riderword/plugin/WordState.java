@@ -32,6 +32,7 @@ public final class WordState implements PersistentStateComponent<WordState> {
     public String youdaoAppKey = "";
     public String youdaoAppSecret = "";
     public boolean autoSpeak = true;
+    public boolean showForgetCount = true;
     public long seed = 0L;
     public String currentKey = "";
     public String sentenceKey = "";

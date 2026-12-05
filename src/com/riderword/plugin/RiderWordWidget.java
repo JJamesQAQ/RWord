@@ -125,13 +125,16 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
         private final JLabel next = clickable("›", true, e -> step(1));
         private final JLabel mode = clickable("EN+", false, e -> cycleMode());
         private final JLabel remembered = clickable("Got", false, e -> markRemembered());
+        private final JLabel forgotten = clickable("Forget", false, e -> markForgotten());
         private final JLabel progress = new JLabel();
         private final JLabel copy = clickable("Copy", false, e -> copyEnglish());
         private final JLabel favorite = clickable("Fav", false, e -> toggleFavorite());
         private final JLabel auto = clickable("Auto", false, e -> toggleAuto());
+        private final JLabel stop = clickable("Stop", false, e -> Speaker.stop());
         private final JPanel middle = column(word, chinese);
         private final JScrollPane scroller = scroller(middle);
         private final RememberConfirmation rememberConfirmation = new RememberConfirmation();
+        private final RememberConfirmation forgetConfirmation = new RememberConfirmation();
         private boolean dragged;
         private String shownKey = "";
 
@@ -141,6 +144,13 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
             word.setFont(emphasizedWordFont);
             chinese.setForeground(JBColor.GRAY);
             progress.setForeground(JBColor.GRAY);
+            progress.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            progress.setText("9999/9999");
+            Dimension progressSize = progress.getPreferredSize();
+            progress.setPreferredSize(progressSize);
+            progress.setMinimumSize(progressSize);
+            progress.setMaximumSize(progressSize);
+            progress.setText("");
             onClick(word, this::clickWord);
             onClick(chinese, e -> speak());
             onClick(middle, e -> {
@@ -160,6 +170,8 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
             add(Box.createHorizontalStrut(JBUI.scale(6)));
             add(auto);
             add(Box.createHorizontalStrut(JBUI.scale(6)));
+            add(stop);
+            add(Box.createHorizontalStrut(JBUI.scale(6)));
             add(previous);
             add(Box.createHorizontalStrut(JBUI.scale(4)));
             add(scroller);
@@ -168,6 +180,7 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
             add(Box.createHorizontalStrut(JBUI.scale(4)));
             add(mode);
             add(remembered);
+            add(forgotten);
             add(Box.createHorizontalStrut(JBUI.scale(6)));
             add(progress);
             add(Box.createHorizontalStrut(JBUI.scale(6)));
@@ -199,8 +212,8 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
                 if (hit == word || hit == chinese || hit == middle || hit == scroller) {
                     return scroller;
                 }
-                if (hit == settings || hit == reading || hit == auto || hit == previous || hit == next
-                        || hit == mode || hit == remembered || hit == copy || hit == favorite) {
+                if (hit == settings || hit == reading || hit == auto || hit == stop || hit == previous || hit == next
+                        || hit == mode || hit == remembered || hit == forgotten || hit == copy || hit == favorite) {
                     return (JComponent) hit;
                 }
                 hit = hit.getParent();
@@ -257,22 +270,27 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
             boolean reviewingRemembered = store.isCurrentRemembered();
             int savedDisplay = WordState.getInstance().displayMode;
             boolean confirmingRemember = rememberConfirmation.isPending(entry, savedDisplay);
-            int display = confirmingRemember ? WordState.BOTH : savedDisplay;
-            if (savedDisplay != WordState.ENGLISH && savedDisplay != WordState.BOTH && !confirmingRemember) {
+            boolean confirmingForget = forgetConfirmation.isPending(entry, savedDisplay);
+            int display = confirmingRemember || confirmingForget ? WordState.BOTH : savedDisplay;
+            if (savedDisplay != WordState.ENGLISH && savedDisplay != WordState.BOTH
+                    && !confirmingRemember && !confirmingForget) {
                 WordState.getInstance().displayMode = WordState.BOTH;
                 display = WordState.BOTH;
             }
             reading.setText(sentenceMode ? "Sentence" : "Word");
             mode.setText(display == WordState.ENGLISH ? "EN" : "EN+");
             remembered.setText(reviewingRemembered ? "Undo" : confirmingRemember ? "OK" : "Got");
+            forgotten.setText(confirmingForget ? "OK" : "Forget");
             auto.setText(WordState.getInstance().autoSpeak ? "Auto" : "Off");
             remembered.setToolTipText(null);
+            forgotten.setToolTipText(null);
             favorite.setText(sentenceMode || empty || !WordService.getInstance().currentFavorite() ? "Fav" : "Unfav");
             favorite.setToolTipText(null);
             favorite.setVisible(!empty && !sentenceMode);
             previous.setVisible(!empty);
             next.setVisible(!empty);
             remembered.setVisible(!empty && !sentenceMode);
+            forgotten.setVisible(!empty && !sentenceMode);
             copy.setVisible(!empty);
             progress.setText(store.currentNumber() + "/" + store.size());
             word.setVisible(true);
@@ -347,6 +365,7 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
 
         private void toggleReading() {
             rememberConfirmation.cancel();
+            forgetConfirmation.cancel();
             WordState state = WordState.getInstance();
             state.reading = state.reading == WordState.SENTENCES ? WordState.WORDS : WordState.SENTENCES;
             refreshAll();
@@ -356,6 +375,7 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
             WordStore store = WordService.getInstance().store();
             String before = store.current() == null ? "" : store.current().key();
             rememberConfirmation.cancel();
+            forgetConfirmation.cancel();
             store.move(direction);
             WordService.getInstance().remember();
             speakAutomatically(before);
@@ -394,7 +414,7 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
                 speakCurrent();
             } else {
                 CopyPasteManager.getInstance().setContents(new StringSelection(token));
-                Speaker.speak(token);
+                Speaker.replay(token);
             }
         }
 
@@ -421,14 +441,16 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
                         "Speech is not available on this system. Previous and next still work.", "RWord");
                 return;
             }
-            Speaker.speak(entry.word);
+            Speaker.replay(entry.word);
         }
 
         private void cycleMode() {
             WordState state = WordState.getInstance();
             Entry entry = WordService.getInstance().store().current();
-            boolean previewing = rememberConfirmation.isPending(entry, state.displayMode);
+            boolean previewing = rememberConfirmation.isPending(entry, state.displayMode)
+                    || forgetConfirmation.isPending(entry, state.displayMode);
             rememberConfirmation.cancel();
+            forgetConfirmation.cancel();
             state.displayMode = displayAfterModeClick(state.displayMode, previewing);
             refreshAll();
         }
@@ -448,8 +470,28 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
             int originalMode = state.displayMode == WordState.ENGLISH ? WordState.ENGLISH : WordState.BOTH;
             String before = store.current() == null ? "" : store.current().key();
             if (rememberConfirmation.click(store.current(), originalMode)) {
+                forgetConfirmation.cancel();
                 WordService.getInstance().markRemembered();
                 state.displayMode = originalMode;
+                speakAutomatically(before);
+            }
+            refreshAll();
+        }
+
+        private void markForgotten() {
+            if (WordState.getInstance().reading == WordState.SENTENCES) {
+                return;
+            }
+            WordStore store = WordService.getInstance().wordStore();
+            WordState state = WordState.getInstance();
+            int originalMode = state.displayMode == WordState.ENGLISH ? WordState.ENGLISH : WordState.BOTH;
+            String before = store.current() == null ? "" : store.current().key();
+            if (forgetConfirmation.click(store.current(), originalMode)) {
+                rememberConfirmation.cancel();
+                WordService.getInstance().forgetCurrent();
+                state.displayMode = originalMode;
+                store.move(1);
+                WordService.getInstance().remember();
                 speakAutomatically(before);
             }
             refreshAll();
@@ -501,8 +543,8 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
     }
 
     public static final class SentenceWordLabel extends JLabel {
-        private static final Color TOKEN_HOVER = new JBColor(
-                new Color(0x8A949E), new Color(0x89939E));
+        private static final Color TOKEN_HOVER = JBColor.namedColor("Editor.hoverHighlightColor",
+                new JBColor(new Color(0xDCEBFF), new Color(0x3A506B)));
         private int hoverStart = -1;
         private int hoverEnd = -1;
         private boolean tokenHighlightEnabled;
@@ -553,17 +595,17 @@ public final class RiderWordWidget implements StatusBarWidget, StatusBarWidget.M
 
         @Override
         protected void paintComponent(Graphics graphics) {
-            super.paintComponent(graphics);
             if (tokenHighlightEnabled && hoverStart >= 0) {
                 Token token = tokenAtRange(hoverStart, hoverEnd);
                 if (token != null) {
                     Graphics2D highlight = (Graphics2D) graphics.create();
                     highlight.setColor(TOKEN_HOVER);
-                    highlight.drawLine(token.x, token.y + token.height - 1,
-                            token.x + token.width - 1, token.y + token.height - 1);
+                    highlight.fillRoundRect(token.x - 1, token.y, token.width + 2, token.height,
+                            JBUI.scale(3), JBUI.scale(3));
                     highlight.dispose();
                 }
             }
+            super.paintComponent(graphics);
         }
 
         private void updateHover(int x, int y) {

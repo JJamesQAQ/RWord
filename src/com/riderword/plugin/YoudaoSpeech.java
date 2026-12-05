@@ -61,8 +61,12 @@ public final class YoudaoSpeech {
         return signature("", text == null ? "" : text.strip().toLowerCase(), "", "", "");
     }
 
+    public static Path cacheDirectory() {
+        return Paths.get(PathManager.getSystemPath(), "riderword-speech");
+    }
+
     public static Path cacheFile(String text) {
-        return Paths.get(PathManager.getSystemPath(), "riderword-speech", cacheKey(text) + ".mp3");
+        return cacheDirectory().resolve(cacheKey(text) + ".mp3");
     }
 
     public static String salt() {
