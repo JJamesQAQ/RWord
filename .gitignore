@@ -3,3 +3,6 @@ build/publish/
 build/backups/
 classes/
 dist/
+
+# Rider's local project files.
+.idea/
